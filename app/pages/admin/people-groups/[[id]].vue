@@ -390,10 +390,10 @@ const menuItems = [[
     }
   },
   {
-    label: 'Groups without prayer (PDF)',
+    label: 'Groups with one intercessor (PDF)',
     icon: 'i-lucide-file-text',
     onSelect() {
-      window.open('/api/admin/people-groups/without-prayer-pdf', '_blank')
+      window.open('/api/admin/people-groups/one-intercessor-pdf', '_blank')
     }
   },
   {

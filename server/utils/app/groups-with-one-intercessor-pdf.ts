@@ -2,7 +2,7 @@ import { PDFDocument, PDFName, PDFString, StandardFonts, rgb, type PDFFont, type
 import { getSql } from '../../database/db'
 import { formatPeopleGroup } from './people-group-formatter'
 
-export interface GroupWithoutPrayer {
+export interface GroupWithOneIntercessor {
   name: string
   slug: string
   country: string
@@ -11,20 +11,20 @@ export interface GroupWithoutPrayer {
 }
 
 /**
- * Active people groups with no active prayer commitment (no one signed up to
- * pray for them), largest population first. Matches the inverse of
- * "People groups with prayer" in the weekly activity email, minus archived groups.
+ * Active people groups with exactly one person signed up to pray for them,
+ * largest population first. Counts distinct subscribers, not subscriptions:
+ * one person can hold several reminders for the same group.
  */
-export async function getGroupsWithoutPrayer(): Promise<GroupWithoutPrayer[]> {
+export async function getGroupsWithOneIntercessor(): Promise<GroupWithOneIntercessor[]> {
   const sql = getSql()
   const rows = await sql`
     SELECT pg.*
     FROM people_groups pg
     WHERE pg.status != 'archived'
-      AND NOT EXISTS (
-        SELECT 1 FROM campaign_subscriptions cs
+      AND (
+        SELECT COUNT(DISTINCT cs.subscriber_id) FROM campaign_subscriptions cs
         WHERE cs.people_group_id = pg.id AND cs.status = 'active'
-      )
+      ) = 1
     ORDER BY pg.population DESC NULLS LAST, pg.name
   ` as any[]
 
@@ -109,9 +109,9 @@ function addLink(doc: PDFDocument, page: PDFPage, url: string, x: number, y: num
   else page.node.set(PDFName.of('Annots'), doc.context.obj([annot]))
 }
 
-export async function buildGroupsWithoutPrayerPdf(groups: GroupWithoutPrayer[], siteUrl: string, generatedAt = new Date()): Promise<Uint8Array> {
+export async function buildGroupsWithOneIntercessorPdf(groups: GroupWithOneIntercessor[], siteUrl: string, generatedAt = new Date()): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
-  doc.setTitle('Groups Without Prayer')
+  doc.setTitle('Groups With One Intercessor')
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const bold = await doc.embedFont(StandardFonts.HelveticaBold)
   const base = siteUrl.replace(/\/+$/, '')
@@ -128,11 +128,11 @@ export async function buildGroupsWithoutPrayerPdf(groups: GroupWithoutPrayer[], 
   let y = PAGE_H - TOP
 
   // Title and summary (first page only)
-  page.drawText('Groups Without Prayer', { x: MARGIN_X, y: y - 20, size: 20, font: bold, color: TEXT })
+  page.drawText('Groups With One Intercessor', { x: MARGIN_X, y: y - 20, size: 20, font: bold, color: TEXT })
   y -= 34
   const total = groups.reduce((sum, g) => sum + g.population, 0)
   const date = generatedAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-  const summary = `${groups.length.toLocaleString('en-US')} people groups with no one signed up to pray for them, about ${total.toLocaleString('en-US')} people in total. Generated ${date}. Sorted by population.`
+  const summary = `${groups.length.toLocaleString('en-US')} people groups with only one person signed up to pray for them, about ${total.toLocaleString('en-US')} people in total. Generated ${date}. Sorted by population.`
   for (const line of wrap(font, summary, 10, tableRight - MARGIN_X)) {
     page.drawText(line, { x: MARGIN_X, y: y - 10, size: 10, font, color: MUTE })
     y -= 13
