@@ -35,7 +35,7 @@ describe('GET /api/admin/people-groups/one-intercessor-pdf', async () => {
     await closeTestDatabase()
   })
 
-  it('lists only groups with exactly one person signed up', async () => {
+  it('lists only groups with exactly one person signed up, smallest population first', async () => {
     const { auth } = await createAdminUser(sql)
     const none = await createTestPeopleGroup(sql)
     const one = await createTestPeopleGroup(sql)
@@ -55,13 +55,18 @@ describe('GET /api/admin/people-groups/one-intercessor-pdf', async () => {
     await createTestPeopleGroupSubscription(sql, oneLeft.id, a.id)
     await createTestPeopleGroupSubscription(sql, oneLeft.id, b.id, { status: 'unsubscribed' })
 
+    await sql`UPDATE people_groups SET population = 500 WHERE id = ${one.id}`
+    await sql`UPDATE people_groups SET population = 20 WHERE id = ${oneTwoReminders.id}`
+    await sql`UPDATE people_groups SET population = 9000 WHERE id = ${oneLeft.id}`
+
     const pdf = await $fetch<ArrayBuffer>('/api/admin/people-groups/one-intercessor-pdf', {
       ...auth,
       responseType: 'arrayBuffer'
     })
     const slugs = await listedSlugs(pdf)
 
-    expect(slugs).toEqual(expect.arrayContaining([one.slug, oneTwoReminders.slug, oneLeft.slug]))
+    const ours = [one.slug, oneTwoReminders.slug, oneLeft.slug]
+    expect(slugs.filter(s => ours.includes(s))).toEqual([oneTwoReminders.slug, one.slug, oneLeft.slug])
     expect(slugs).not.toContain(none.slug)
     expect(slugs).not.toContain(two.slug)
   })

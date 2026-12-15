@@ -12,7 +12,7 @@ export interface GroupWithOneIntercessor {
 
 /**
  * Active people groups with exactly one person signed up to pray for them,
- * largest population first. Counts distinct subscribers, not subscriptions:
+ * smallest population first. Counts distinct subscribers, not subscriptions:
  * one person can hold several reminders for the same group.
  */
 export async function getGroupsWithOneIntercessor(): Promise<GroupWithOneIntercessor[]> {
@@ -25,7 +25,7 @@ export async function getGroupsWithOneIntercessor(): Promise<GroupWithOneInterce
         SELECT COUNT(DISTINCT cs.subscriber_id) FROM campaign_subscriptions cs
         WHERE cs.people_group_id = pg.id AND cs.status = 'active'
       ) = 1
-    ORDER BY pg.population DESC NULLS LAST, pg.name
+    ORDER BY pg.population ASC NULLS LAST, pg.name
   ` as any[]
 
   const label = (v: unknown) => (v && typeof v === 'object' && 'label' in v ? String((v as any).label ?? '') : '')
@@ -132,7 +132,7 @@ export async function buildGroupsWithOneIntercessorPdf(groups: GroupWithOneInter
   y -= 34
   const total = groups.reduce((sum, g) => sum + g.population, 0)
   const date = generatedAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-  const summary = `${groups.length.toLocaleString('en-US')} people groups with only one person signed up to pray for them, about ${total.toLocaleString('en-US')} people in total. Generated ${date}. Sorted by population.`
+  const summary = `${groups.length.toLocaleString('en-US')} people groups with only one person signed up to pray for them, about ${total.toLocaleString('en-US')} people in total. Generated ${date}. Sorted by population, smallest first.`
   for (const line of wrap(font, summary, 10, tableRight - MARGIN_X)) {
     page.drawText(line, { x: MARGIN_X, y: y - 10, size: 10, font, color: MUTE })
     y -= 13
