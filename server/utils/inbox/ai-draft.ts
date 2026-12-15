@@ -164,7 +164,6 @@ export async function generateInboxDraft(
       user: userContent,
       tool: DRAFT_TOOL,
       maxTokens: 8192,
-      temperature: 0.4,
       label: 'Inbox draft',
     })
   } catch (error) {

@@ -79,7 +79,6 @@ export async function extractKnowledgeEntry(conversationId: number): Promise<Kno
       user: `SUBJECT: ${conversation.subject || '(none)'}\n\nTHREAD:\n${thread}`,
       tool: KNOWLEDGE_TOOL,
       maxTokens: 2048,
-      temperature: 0,
       label: 'Inbox knowledge extract',
     })
   } catch (error) {

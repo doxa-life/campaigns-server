@@ -62,7 +62,6 @@ export interface AiToolCallOptions {
   tool: AiTool
   /** Response cap. A truncated forced-tool response yields partial JSON, not an error. */
   maxTokens: number
-  temperature?: number
   /** Prefixes server logs so a failure names the feature that made the call. */
   label: string
 }
@@ -75,8 +74,10 @@ export interface AiToolCallOptions {
  * to convert with `toAiHttpError`.
  */
 export async function callAiTool<T>(opts: AiToolCallOptions): Promise<Partial<T>> {
-  const { model, system, user, tool, maxTokens, temperature, label } = opts
+  const { model, system, user, tool, maxTokens, label } = opts
 
+  // No temperature: current Claude models reject a request that sets one, which
+  // fails the whole call rather than being ignored.
   const body: Record<string, unknown> = {
     model,
     max_tokens: maxTokens,
@@ -94,9 +95,6 @@ export async function callAiTool<T>(opts: AiToolCallOptions): Promise<Partial<T>
     tools: [{ type: 'function', function: tool }],
     tool_choice: { type: 'function', function: { name: tool.name } },
   }
-  // OpenRouter drops parameters the chosen model does not accept, so a temperature
-  // can be sent without checking which models support one.
-  if (temperature !== undefined) body.temperature = temperature
 
   let result
   for (let attempt = 1; ; attempt++) {
@@ -136,7 +134,7 @@ export async function callAiTool<T>(opts: AiToolCallOptions): Promise<Partial<T>
  * upstream trouble from misconfiguration. Rate limits, provider outages, and
  * connection failures become a 502 the UI can present as "try again in a moment";
  * anything needing a human (revoked key, no credits, rejected model id) becomes a 500
- * pointing the operator at the logs. The raw provider message is logged here and never
+ * whose message says what is wrong and who can fix it. The raw provider message is logged here and never
  * sent to the client. Other errors pass through unchanged.
  *
  * 503 is reserved for "AI is not configured" (no API key), so the UI's status-code
@@ -148,5 +146,13 @@ export function toAiHttpError(error: unknown, logContext: string): Error {
   if (error.retryable) {
     return createError({ statusCode: 502, statusMessage: 'AI is temporarily unavailable' })
   }
-  return createError({ statusCode: 500, statusMessage: 'AI is misconfigured — check the server logs' })
+  return createError({ statusCode: 500, statusMessage: aiFailureMessage(error.status) })
+}
+
+/** What a user should be told about an AI failure that retrying will not fix. */
+function aiFailureMessage(status: number | null): string {
+  if (status === 402) return 'The AI account is out of credits. An admin needs to add more on OpenRouter.'
+  if (status === 401 || status === 403) return 'The AI service rejected our API key. An admin needs to check the OpenRouter key.'
+  if (status === null) return 'AI is not set up. An admin needs to add the OpenRouter key.'
+  return 'The AI model did not accept this request. An admin can choose a different AI model in Settings.'
 }

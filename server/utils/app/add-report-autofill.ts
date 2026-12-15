@@ -159,7 +159,6 @@ export async function autoPopulateAddReport(report: PeopleGroupReportWithDetails
       user: JSON.stringify(facts, null, 2),
       tool: addFieldsTool(),
       maxTokens: 1024,
-      temperature: 0,
       label: 'Add report auto-populate'
     })
   } catch (error) {

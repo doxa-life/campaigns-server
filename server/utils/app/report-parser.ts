@@ -72,7 +72,6 @@ export async function parseReportText(text: string): Promise<ParsedReportResult>
       user: text,
       tool: REPORT_TOOL,
       maxTokens: 1024,
-      temperature: 0,
       label: 'Report parse'
     })
   } catch (error) {

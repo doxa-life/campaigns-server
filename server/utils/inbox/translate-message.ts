@@ -104,7 +104,6 @@ export async function translateInboxMessage(
       user: `EMAIL TO TRANSLATE:\n<<<\n${source}\n>>>`,
       tool: TRANSLATE_TOOL,
       maxTokens: 16000,
-      temperature: 0.2,
       label: 'Inbox translate',
     })
   } catch (error) {
