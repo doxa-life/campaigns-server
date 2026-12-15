@@ -204,7 +204,7 @@ export async function batchTranslateTiptapContents(
  * in the target language. If fetching fails or no bibleId is configured,
  * the verse content is left untouched.
  */
-export async function translateVerseNodes(node: TiptapNode, targetLanguage: string, warnings: VerseWarning[], options?: { onlyApiFetched?: boolean }): Promise<void> {
+export async function translateVerseNodes(node: TiptapNode, targetLanguage: string, warnings: VerseWarning[], options?: { onlyApiFetched?: boolean; onlyEmpty?: boolean }): Promise<void> {
   if (!node.content) return
 
   for (const child of node.content) {
@@ -214,6 +214,9 @@ export async function translateVerseNodes(node: TiptapNode, targetLanguage: stri
 
       // Skip manually entered verses (no translation attr) when onlyApiFetched is set
       if (options?.onlyApiFetched && !child.attrs?.translation) continue
+
+      // Leave verses that already have text alone when onlyEmpty is set
+      if (options?.onlyEmpty && hasText(child)) continue
 
       const bibleId = getBibleId(targetLanguage)
       if (!isBollsBibleConfigured(bibleId)) {
@@ -276,6 +279,29 @@ export async function translateVerseNodes(node: TiptapNode, targetLanguage: stri
     } else {
       await translateVerseNodes(child, targetLanguage, warnings, options)
     }
+  }
+}
+
+/** Whether a node contains any non-whitespace text */
+function hasText(node: TiptapNode): boolean {
+  return !!node.text?.trim() || !!node.content?.some(hasText)
+}
+
+/**
+ * Fill in verse nodes that have a reference but no text, so a day can't be
+ * saved or imported with a blank verse box. Verses that already have text are
+ * untouched. Best effort: if the Bible lookup fails the content is returned as
+ * it was, because a lookup problem must not block saving.
+ */
+export async function fillEmptyVerses<T>(contentJson: T, language: string): Promise<T> {
+  if (!contentJson || typeof contentJson !== 'object') return contentJson
+  try {
+    const doc = structuredClone(contentJson)
+    await translateVerseNodes(doc as unknown as TiptapNode, language, [], { onlyEmpty: true })
+    return doc
+  } catch (error) {
+    console.warn(`[Bolls Bible] Could not fill empty verses for "${language}":`, error)
+    return contentJson
   }
 }
 

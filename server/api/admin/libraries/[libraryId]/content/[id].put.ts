@@ -2,6 +2,7 @@ import { libraryContentService } from '#server/database/library-content'
 import { libraryService } from '#server/database/libraries'
 import { requireContentAccess } from '#server/utils/content-access'
 import { handleApiError, getIntParam } from '#server/utils/api-helpers'
+import { fillEmptyVerses } from '#server/utils/translate'
 
 export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, 'content.edit')
@@ -31,7 +32,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const content = await libraryContentService.updateLibraryContent(id, {
-      content_json: body.content_json,
+      content_json: await fillEmptyVerses(body.content_json, body.language_code || existing.language_code),
       day_number: body.day_number,
       language_code: body.language_code
     })

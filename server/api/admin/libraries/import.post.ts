@@ -3,6 +3,7 @@ import { libraryContentService } from '#server/database/library-content'
 import { requireContentAccess, requireNonLanguageScopedPermission } from '#server/utils/content-access'
 import { getSql } from '#server/database/db'
 import { sanitizeImportContent } from '#server/utils/sanitize-tiptap'
+import { fillEmptyVerses } from '#server/utils/translate'
 import { LANGUAGE_CODES } from '~/utils/languages'
 
 interface ImportRequestBody {
@@ -108,6 +109,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const sanitizedContent = sanitizeImportContent(exportData.content)
+  for (const item of sanitizedContent) {
+    item.content_json = await fillEmptyVerses(item.content_json, item.language_code)
+  }
 
   const sql = getSql()
 
