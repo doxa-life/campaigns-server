@@ -10,6 +10,7 @@
  * Groups admin menu.
  */
 import ExcelJS from 'exceljs'
+import { useRuntimeConfig } from '#imports'
 import { getSql } from '../../database/db'
 import { peopleGroupFieldDisplay, peopleGroupFieldLabel } from './people-group-field-labels'
 import { uploadPublicFile } from './public-image-storage'
