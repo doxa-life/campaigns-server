@@ -397,6 +397,13 @@ const menuItems = [[
     }
   },
   {
+    label: 'Rebuild UUPG spreadsheets',
+    icon: 'i-lucide-sheet',
+    onSelect() {
+      rebuildUupgSpreadsheets()
+    }
+  },
+  {
     label: 'Update from CSV',
     icon: 'i-lucide-upload',
     onSelect() {
@@ -404,6 +411,27 @@ const menuItems = [[
     }
   }
 ]]
+
+// The two spreadsheets on the marketing site's UUPGs page; also rebuilt daily.
+async function rebuildUupgSpreadsheets() {
+  const pending = toast.add({ title: 'Rebuilding UUPG spreadsheets…', icon: 'i-lucide-loader-circle', duration: 0 })
+  try {
+    const result = await $fetch<{ count: number }>('/api/admin/people-groups/rebuild-uupg-spreadsheets', { method: 'POST' })
+    toast.add({
+      title: 'UUPG spreadsheets rebuilt',
+      description: `${result.count.toLocaleString()} groups. The UUPGs page on doxa.life serves the new files within a few minutes.`,
+      color: 'success'
+    })
+  } catch (error: any) {
+    toast.add({
+      title: 'Could not rebuild the UUPG spreadsheets',
+      description: error?.data?.statusMessage || error?.message,
+      color: 'error'
+    })
+  } finally {
+    toast.remove(pending.id)
+  }
+}
 
 interface GroupOption {
   id: number

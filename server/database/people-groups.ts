@@ -4,6 +4,7 @@ import { buildSet } from './sql-helpers'
 import { roleService } from './roles'
 import { peopleGroupAccessService } from './people-group-access'
 import { tableColumnFields } from '~/utils/people-group-fields'
+import { requestUupgSpreadsheetRebuild } from '../utils/app/uupg-spreadsheets'
 
 export interface PeopleGroup {
   id: number
@@ -104,6 +105,9 @@ function normalizeTags(input: unknown): string[] {
   return out
 }
 
+/** Update keys that never change what the UUPG spreadsheets show. */
+const NON_SPREADSHEET_KEYS = new Set(['people_praying', 'daily_prayer_duration', 'tags', 'image_url', 'descriptions'])
+
 export class PeopleGroupService {
   private sql = getSql()
 
@@ -162,6 +166,7 @@ export class PeopleGroupService {
           )
           RETURNING *
         `
+        requestUupgSpreadsheetRebuild()
         return row as PeopleGroup
       } catch (error: any) {
         if (error.code === '23505' && error.constraint_name === 'idx_people_groups_random_order' && attempt < 3) continue
@@ -293,6 +298,8 @@ export class PeopleGroupService {
 
     try {
       await this.sql`UPDATE people_groups SET ${buildSet(this.sql, fields)} WHERE id = ${id}`
+      // Prayer counts and similar bookkeeping don't change the UUPG spreadsheets.
+      if (Object.keys(data).some((key) => !NON_SPREADSHEET_KEYS.has(key))) requestUupgSpreadsheetRebuild()
       return this.getPeopleGroupById(id)
     } catch (error: any) {
       if (error.code === '23505') {
@@ -304,6 +311,7 @@ export class PeopleGroupService {
 
   async deletePeopleGroup(id: number): Promise<boolean> {
     const result = await this.sql`DELETE FROM people_groups WHERE id = ${id}`
+    if (result.count > 0) requestUupgSpreadsheetRebuild()
     return result.count > 0
   }
 

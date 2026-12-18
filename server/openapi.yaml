@@ -116,6 +116,46 @@ paths:
           description: Unauthorized — missing or invalid API key / JWT
         '403':
           description: Requires the people_groups.view permission
+  /api/admin/people-groups/rebuild-uupg-spreadsheets:
+    post:
+      tags:
+        - Admin
+      summary: Rebuild the UUPG spreadsheets now
+      description: |
+        Rebuilds the two spreadsheets the doxa.life UUPGs page links to
+        (`documents/UUPGs.xlsx` and `documents/UUPGs-by-Population.xlsx` on the public
+        bucket) from every non-archived people group whose engagement status is
+        `unengaged`. They are also rebuilt two minutes after any change to a people
+        group, and daily at 05:00 UTC. Takes no request body.
+      operationId: rebuildUupgSpreadsheets
+      security:
+        - apiKey: []
+      responses:
+        '200':
+          description: Both spreadsheets were rebuilt and uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    description: People groups listed in the spreadsheets
+                    example: 1663
+                  urls:
+                    type: array
+                    description: Public addresses of the full list and the by-population list
+                    items:
+                      type: string
+                    example:
+                      - "https://s3.doxa.life/documents/UUPGs.xlsx"
+                      - "https://s3.doxa.life/documents/UUPGs-by-Population.xlsx"
+        '401':
+          description: Unauthorized — missing or invalid API key / JWT
+        '403':
+          description: Requires the people_groups.edit permission
+        '500':
+          description: Public storage is not configured
   /api/admin/people-groups/bulk-update:
     post:
       tags:

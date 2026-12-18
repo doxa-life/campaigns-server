@@ -64,6 +64,48 @@ function getPublicConfig() {
   }
 }
 
+function getPublicS3Client(): { s3Client: S3Client, bucket: string } {
+  const { accessKeyId, secretAccessKey, region, bucket, endpoint, baseUrl } = getPublicConfig()
+  if (!accessKeyId || !secretAccessKey || !bucket || !baseUrl) {
+    throw createError({
+      statusCode: 500,
+      statusMessage: 'Public image storage is not configured. Set S3_PUBLIC_BUCKET and S3_PUBLIC_BASE_URL.',
+    })
+  }
+  const s3ClientConfig: any = {
+    region,
+    credentials: { accessKeyId, secretAccessKey },
+  }
+  if (endpoint) {
+    const cleanEndpoint = endpoint.replace(/^https?:\/\//, '')
+    s3ClientConfig.endpoint = `https://${cleanEndpoint}`
+    s3ClientConfig.forcePathStyle = true
+  }
+  return { s3Client: new S3Client(s3ClientConfig), bucket }
+}
+
+/**
+ * Write a file to a fixed key in the public bucket, replacing what is there.
+ * For documents served at a stable address (the UUPG spreadsheets the marketing
+ * site links to), not for user uploads, which get random keys.
+ */
+export async function uploadPublicFile(
+  key: string,
+  body: Buffer,
+  contentType: string,
+  cacheControl?: string
+): Promise<string> {
+  const { s3Client, bucket } = getPublicS3Client()
+  await s3Client.send(new PutObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    Body: body,
+    ContentType: contentType,
+    ...(cacheControl ? { CacheControl: cacheControl } : {}),
+  }))
+  return getPublicImageUrl(key)
+}
+
 /** Build a stable, public URL for an object key using S3_PUBLIC_BASE_URL. */
 function getPublicImageUrl(key: string): string {
   const { baseUrl } = getPublicConfig()
@@ -106,24 +148,7 @@ export async function uploadPublicImage(
     ? await compressImage(data, sniffedMime, options.compress.maxDimension)
     : { data, mimeType: sniffedMime }
 
-  const { accessKeyId, secretAccessKey, region, bucket, endpoint, baseUrl } = getPublicConfig()
-  if (!accessKeyId || !secretAccessKey || !bucket || !baseUrl) {
-    throw createError({
-      statusCode: 500,
-      statusMessage: 'Public image storage is not configured. Set S3_PUBLIC_BUCKET and S3_PUBLIC_BASE_URL.',
-    })
-  }
-
-  const s3ClientConfig: any = {
-    region,
-    credentials: { accessKeyId, secretAccessKey },
-  }
-  if (endpoint) {
-    const cleanEndpoint = endpoint.replace(/^https?:\/\//, '')
-    s3ClientConfig.endpoint = `https://${cleanEndpoint}`
-    s3ClientConfig.forcePathStyle = true
-  }
-  const s3Client = new S3Client(s3ClientConfig)
+  const { s3Client, bucket } = getPublicS3Client()
 
   // No per-object ACL: public exposure is configured at the bucket level
   // (B2 public bucket) or via a connected public domain (R2 custom domain).
